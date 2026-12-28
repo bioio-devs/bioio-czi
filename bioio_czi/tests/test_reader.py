@@ -973,3 +973,24 @@ def test_ome_metadata_without_optional_channel_metadata() -> None:
     # Assert
     assert isinstance(ome, OME)
     assert len(ome.images[0].pixels.channels) == 2
+
+
+def test_ome_metadata_normalizes_selected_scene() -> None:
+    reader = Reader(LOCAL_RESOURCES_DIR / "variable_per_scene_dims.czi")
+    reader.set_scene("P2-D4")
+
+    # The XML reports two time points for both scenes. Only P1 has two.
+    assert [image.pixels.size_t for image in reader.ome_metadata.images] == [2, 1]
+
+
+def test_ome_metadata_normalizes_split_plate_scene() -> None:
+    reader = Reader(LOCAL_RESOURCES_DIR / "mosaic_split_plate_scene_index_offset.czi")
+    # Model an acquisition frame wider than the stored tile.
+    for frame in reader.metadata.findall(
+        "./Metadata/HardwareSetting/ParameterCollection/ImageFrame"
+    ):
+        frame.text = "0,0,1920,1248"
+
+    images = reader.ome_metadata.images
+    assert images[0].pixels.size_x == 1920
+    assert images[5].pixels.size_x == 1848
