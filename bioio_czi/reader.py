@@ -823,8 +823,13 @@ class Reader(BaseReader):
             The file could not be read or is not supported.
         """
         with open_czi(self._fs, self._path, self._stream_options) as czi:
+            all_dims = czi.get_dims_shape()
+            # Keep the plate index before the scene dimension is removed below.
+            self._czi_scene_index = self._adjust_scene_index(
+                all_dims, self.current_scene_index, czi.shape_is_consistent
+            )
             dims_shape = Reader._dims_shape_to_scene_dims_shape(
-                dims_shape=czi.get_dims_shape(),
+                dims_shape=all_dims,
                 scene_index=self.current_scene_index,
                 consistent=czi.shape_is_consistent,
             )
@@ -1324,12 +1329,20 @@ class Reader(BaseReader):
         # mosaics or scenes with adjusted bounding regions.
         #
         # To ensure consistency and correctness for downstream consumers, we
-        # normalize the OME Pixel sizes to match the dimensions of the data
-        # actually returned by the reader.
+        # normalize only the selected image. The XSLT uses the plate-wide
+        # scene index for Image IDs, even in split files.
         if not ome.images:
             return ome
 
-        pixels = ome.images[0].pixels
+        if len(ome.images) == 1:
+            pixels = ome.images[0].pixels
+        else:
+            image_id = metadata_utils.generate_ome_image_id(self.czi_scene_index)
+            image = next((im for im in ome.images if im.id == image_id), None)
+            if image is None:
+                return ome
+            pixels = image.pixels
+
         dim_to_size = dict(zip(self.dims.order, self.shape))
 
         if "X" in dim_to_size:
