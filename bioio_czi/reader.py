@@ -647,6 +647,9 @@ class Reader(BaseReader):
         # Safety measure / "feature"
         self.chunk_dims = [d.upper() for d in self.chunk_dims]
 
+        # The dims below are CZI-native, where Samples is "A" rather than "S"
+        czi_chunk_dims = [_BIOIO_TO_CZI_DIM.get(d, d) for d in self.chunk_dims]
+
         # Construct the delayed dask array
         dims_shape = Reader._dims_shape_to_scene_dims_shape(
             czi.get_dims_shape(),
@@ -676,7 +679,7 @@ class Reader(BaseReader):
             # If the dim is part of the specified chunk dims then append it to the
             # sample, and, append the dimension
             # to the chunk dimension ordering
-            if dim in self.chunk_dims:
+            if dim in czi_chunk_dims:
                 sample_chunk_shape.append(dim_size)
                 chunk_dimension_ordering.append(dim)
 
@@ -734,7 +737,7 @@ class Reader(BaseReader):
             )
 
             # Remove the dimensions that we want to chunk by from the read dims
-            for d in self.chunk_dims:
+            for d in czi_chunk_dims:
                 this_chunk_read_dims.pop(d, None)
 
             # Get pixel type and catch unsupported

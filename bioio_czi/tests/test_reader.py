@@ -877,6 +877,12 @@ def test_get_image_data_matches_full_slice_aics(
     np.testing.assert_array_equal(actual, expected)
 
 
+@pytest.mark.parametrize("filename", ["RGB-8bit.czi", "RGB-8bit-with-non-xy-dims.czi"])
+def test_lazy_rgb_matches_immediate(filename: str) -> None:
+    reader = Reader(LOCAL_RESOURCES_DIR / filename)
+    np.testing.assert_array_equal(reader.dask_data.compute(), reader.data)
+
+
 def test_get_image_data_reads_only_requested_planes_aics(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
